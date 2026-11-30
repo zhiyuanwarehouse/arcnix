@@ -448,7 +448,7 @@
     }, true);
     const fileCommands = [
         ['files_copy_paths', 'copy_paths'], ['files_properties', 'properties'],
-        ['files_open', 'activate'], ['files_rename', 'rename'], ['files_new_folder', 'new_folder'],
+        ['files_open', 'activate'], ['files_rename', 'rename'], ['files_new_folder', 'new_folder'], ['files_new_file', 'new_file'],
         ['files_trash', 'delete'], ['files_delete_permanently', 'delete_permanently'],
         ['files_refresh', 'refresh'], ['files_copy', 'copy_files'], ['files_paste', 'paste_files'],
         ['files_select_all', 'all'],
@@ -491,8 +491,11 @@
             if(context(event.target,event,true)){event.preventDefault();event.stopImmediatePropagation();}
             return;
         }
-        const pane=validPane(event.target);
-        if(!pane||!event.target.closest('.file-list-container'))return;
+        // After a listing refresh the focused row is replaced and focus falls back to the body.
+        // Keep the selection-independent commands working from the active Files window.
+        const pane=validPane(event.target)||validPane(keyboardFiles(event.target)?.querySelector('.files-pane'));
+        if(!pane)return;
+        const inList=!!event.target.closest('.file-list-container');
         const desktopFiles = !!pane.closest('.desktop-window.app-files');
         const bindings = desktopFiles ? arcnixKeys.state()?.bindings
             : JSON.parse(pane.querySelector('.native-file-shortcuts')?.textContent || '{}');
@@ -502,6 +505,7 @@
         for (const [action, kind] of fileCommands) {
             if (!bindings[action]?.includes(chord)) continue;
             if (kind === 'activate' && !event.target.closest('.file-name')) return;
+            if (!inList && !['new_folder', 'new_file', 'paste_files', 'refresh'].includes(kind)) return;
             if ((kind === 'copy_files' || kind === 'paste_files') && !desktopFiles) return;
             event.preventDefault();
             event.stopImmediatePropagation();
