@@ -42,6 +42,7 @@ pub enum Action {
     FilesProperties,
     FilesRename,
     FilesNewFolder,
+    FilesNewFile,
     FilesRefresh,
     FilesTrash,
     FilesDeletePermanently,
@@ -154,6 +155,7 @@ pub const GROUPS: &[(Scope, &[Binding])] = &[
             key(Action::FilesProperties, "Properties", "Alt+Enter"),
             key(Action::FilesRename, "Rename", "F2"),
             key(Action::FilesNewFolder, "New folder", "Ctrl+Shift+N"),
+            key(Action::FilesNewFile, "New file", "Ctrl+Alt+N"),
             key(Action::FilesRefresh, "Refresh", "F5"),
             key(Action::FilesTrash, "Move to Trash", "Delete"),
             key(
@@ -253,6 +255,7 @@ impl Preset {
                 Action::FilesProperties => return "Meta+I",
                 Action::FilesRename => return "Enter",
                 Action::FilesNewFolder => return "Shift+Meta+N",
+                Action::FilesNewFile => return "Alt+Meta+N",
                 Action::FilesRefresh => return "Meta+R",
                 Action::FilesTrash => return "Meta+Backspace",
                 Action::FilesDeletePermanently => return "Alt+Meta+Backspace",
@@ -918,6 +921,26 @@ mod tests {
             Some("Ctrl+Meta+F")
         );
         assert_eq!(loaded.resolved(WIN).binding(Action::Fullscreen), Some("F7"));
+        Ok(())
+    }
+
+    #[test]
+    fn files_new_file_has_its_own_default_key_on_every_preset() -> Result<()> {
+        let defaults = Shortcuts::default();
+        defaults.validate()?;
+        for (preset, chord) in [(WIN, "Ctrl+Alt+N"), (Preset::MacOs, "Alt+Meta+N")] {
+            let keys = defaults.resolved(preset);
+            assert_eq!(keys.binding(Action::FilesNewFile), Some(chord));
+            assert_eq!(keys.action(Scope::Files, chord), Some(Action::FilesNewFile));
+            assert_ne!(
+                keys.binding(Action::FilesNewFile),
+                keys.binding(Action::FilesNewFolder)
+            );
+            assert_ne!(
+                keys.binding(Action::FilesNewFile),
+                keys.binding(Action::FilesDuplicateWindow)
+            );
+        }
         Ok(())
     }
 

@@ -261,6 +261,7 @@ fn action<F: FnMut() + 'static>(
         "重命名" => Some(Shortcut::FilesRename),
         "属性" => Some(Shortcut::FilesProperties),
         "新建文件夹" => Some(Shortcut::FilesNewFolder),
+        "新建文件" => Some(Shortcut::FilesNewFile),
         "刷新" => Some(Shortcut::FilesRefresh),
         "移入回收站" => Some(Shortcut::FilesTrash),
         "永久删除" => Some(Shortcut::FilesDeletePermanently),

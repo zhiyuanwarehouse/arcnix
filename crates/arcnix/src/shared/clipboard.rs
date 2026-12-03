@@ -42,9 +42,29 @@ pub fn copy(text: &str) -> anyhow::Result<()> {
     }
     Ok(())
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn copy(text: &str) -> anyhow::Result<()> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    anyhow::ensure!(!text.contains('\0'), "Path contains a NUL character");
+    // pbcopy decodes stdin with the process locale, which GUI launches often lack.
+    let mut child = Command::new("/usr/bin/pbcopy")
+        .env("LANG", "en_US.UTF-8")
+        .stdin(Stdio::piped())
+        .spawn()?;
+    let Some(mut stdin) = child.stdin.take() else {
+        anyhow::bail!("Cannot open the macOS clipboard");
+    };
+    let written = stdin.write_all(text.as_bytes());
+    drop(stdin);
+    let status = child.wait()?;
+    written?;
+    anyhow::ensure!(status.success(), "The macOS clipboard rejected the text");
+    Ok(())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn copy(_: &str) -> anyhow::Result<()> {
-    anyhow::bail!("Native clipboard is currently available on Windows only")
+    anyhow::bail!("Native clipboard is currently available on Windows and macOS only")
 }
 
 #[cfg(windows)]
@@ -90,7 +110,30 @@ pub fn read(limit: usize) -> anyhow::Result<String> {
         result
     }
 }
-#[cfg(not(windows))]
+#[cfg(target_os = "macos")]
+pub fn read(limit: usize) -> anyhow::Result<String> {
+    use std::io::Read;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("/usr/bin/pbpaste")
+        .env("LANG", "en_US.UTF-8")
+        .stdout(Stdio::piped())
+        .spawn()?;
+    let Some(stdout) = child.stdout.take() else {
+        anyhow::bail!("Cannot read the macOS clipboard");
+    };
+    let mut bytes = Vec::new();
+    let read = stdout.take(limit as u64 + 1).read_to_end(&mut bytes);
+    if bytes.len() > limit {
+        let _ = child.kill();
+        let _ = child.wait();
+        anyhow::bail!("Clipboard text exceeds the terminal paste limit");
+    }
+    let status = child.wait()?;
+    read?;
+    anyhow::ensure!(status.success(), "Cannot read the macOS clipboard");
+    Ok(String::from_utf8_lossy(&bytes).into_owned())
+}
+#[cfg(not(any(windows, target_os = "macos")))]
 pub fn read(_: usize) -> anyhow::Result<String> {
-    anyhow::bail!("Native clipboard is currently available on Windows only")
+    anyhow::bail!("Native clipboard is currently available on Windows and macOS only")
 }
